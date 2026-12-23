@@ -1,0 +1,6 @@
+{
+  "name": "PagBank",
+  "description": "Baixe agora o PagBank. Seu dinheiro rende mais. Cartão de crédito grátis, CDB 130% do CDI e Antecipação do FGTS.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

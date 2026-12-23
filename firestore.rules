@@ -1,0 +1,117 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny all by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable security primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.email_verified == true && request.auth.token.email == 'brennogomes2003@gmail.com') ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        exists(/databases/$(database)/documents/administradores/$(request.auth.uid))
+      );
+    }
+
+    function isValidWhatsappLeadCreate(data) {
+      return data.keys().hasAll(['phoneFormatted', 'phoneDigits', 'channel', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['phoneFormatted', 'phoneDigits', 'channel', 'status', 'createdAt']) &&
+        data.phoneFormatted is string &&
+        data.phoneFormatted.size() >= 14 &&
+        data.phoneFormatted.size() <= 15 &&
+        data.phoneFormatted.matches('^\\([0-9]{2}\\) [0-9]{4,5}-[0-9]{4}$') &&
+        data.phoneDigits is string &&
+        data.phoneDigits.size() >= 10 &&
+        data.phoneDigits.size() <= 11 &&
+        data.phoneDigits.matches('^[0-9]{10,11}$') &&
+        data.channel is string &&
+        data.channel.size() <= 16 &&
+        data.channel == 'whatsapp' &&
+        data.status is string &&
+        data.status.size() <= 16 &&
+        data.status == 'pendente' &&
+        data.createdAt is timestamp &&
+        data.createdAt == request.time;
+    }
+
+    function isValidWhatsappLeadUpdate(data) {
+      return data.keys().hasAll(['phoneFormatted', 'phoneDigits', 'channel', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['phoneFormatted', 'phoneDigits', 'channel', 'status', 'createdAt', 'updatedAt']) &&
+        data.phoneFormatted is string &&
+        data.phoneFormatted.size() >= 14 &&
+        data.phoneFormatted.size() <= 15 &&
+        data.phoneFormatted.matches('^\\([0-9]{2}\\) [0-9]{4,5}-[0-9]{4}$') &&
+        data.phoneDigits is string &&
+        data.phoneDigits.size() >= 10 &&
+        data.phoneDigits.size() <= 11 &&
+        data.phoneDigits.matches('^[0-9]{10,11}$') &&
+        data.channel is string &&
+        data.channel.size() <= 16 &&
+        data.channel == 'whatsapp' &&
+        data.status is string &&
+        data.status.size() <= 16 &&
+        data.status in ['pendente', 'enviado', 'concluido'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
+    // WhatsApp Leads collection: public create only, admin-only read/list/update/delete
+    match /whatsappLeads/{leadId} {
+      allow create: if isValidId(leadId) && isValidWhatsappLeadCreate(incoming());
+
+      allow get: if isValidId(leadId) && isAdmin();
+      allow list: if isAdmin();
+
+      allow update: if isValidId(leadId) &&
+        isAdmin() &&
+        isValidWhatsappLeadUpdate(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+        incoming().phoneFormatted == existing().phoneFormatted &&
+        incoming().phoneDigits == existing().phoneDigits &&
+        incoming().channel == existing().channel &&
+        incoming().createdAt == existing().createdAt;
+
+      allow delete: if isValidId(leadId) && isAdmin();
+    }
+
+    // Admin registry: locked down; client writes prohibited to prevent privilege escalation
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isSignedIn() && (
+        request.auth.uid == adminId ||
+        (request.auth.token.email_verified == true && request.auth.token.email == 'brennogomes2003@gmail.com')
+      );
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /administradores/{adminId} {
+      allow get: if isValidId(adminId) && isSignedIn() && (
+        request.auth.uid == adminId ||
+        (request.auth.token.email_verified == true && request.auth.token.email == 'brennogomes2003@gmail.com')
+      );
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+  }
+}

@@ -1,0 +1,23 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", "DM Sans", system-ui, -apple-system, sans-serif;
+  --color-pagbank-teal: #1bb99a;
+  --color-pagbank-teal-hover: #15a185;
+  --color-pagbank-yellow: #ffe72c;
+  --color-pagbank-ink: #34373c;
+  --color-pagbank-body: #4a4e54;
+  --color-pagbank-muted: #6c7075;
+  --color-pagbank-border: #c4c8cc;
+  --color-pagbank-divider: #e7e7e7;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: #ffffff;
+    color: #34373c;
+    font-family: var(--font-sans);
+    overflow-x: hidden;
+  }
+}
